@@ -6,6 +6,12 @@ PowerShell-Skript, das einen Service-Account für die CARO-Suite anlegt und ihm 
 
 Das Skript führt interaktiv durch alle Entscheidungen. Zu jeder Option steht vorher, was sie bewirkt. Zeigt eine Eingabe sich als ungültig, fragt das Skript erneut. Es fällt nie stillschweigend auf einen Standard zurück.
 
+## Haftungsausschluss
+
+Dieses Skript ist in freiwilliger Zusatzarbeit entstanden und nicht Bestandteil eines Produkts oder einer vertraglichen Leistung. Die Bereitstellung erfolgt ohne Support, ohne Pflegezusage und ohne jede Gewährleistung, insbesondere ohne Zusicherung von Richtigkeit, Vollständigkeit oder Eignung für einen bestimmten Zweck.
+
+Die Nutzung erfolgt auf eigenes Risiko. Das Skript legt Konten an, vergibt Rechte im Active Directory und trägt den Account in die lokalen Administratoren ein. Prüfung des Quellcodes und Validierung der Ergebnisse obliegen dem Anwender – zwingend, bevor das Skript in einer produktiven Umgebung eingesetzt wird; zuerst im Modus Plan und in einer Testumgebung. Eine Haftung für Schäden aus der Nutzung ist ausgeschlossen.
+
 ## Voraussetzungen
 
 | Voraussetzung | Hinweis |
@@ -294,3 +300,7 @@ Für den Fehlerfall: Gestern wurden die Service-Accounts angelegt und CARO funkt
 - **Exchange Read-Only:** Es ist nicht belegt, ob die Rolle für alle CARO-Analysen reicht.
 - „Unter-OUs anlegen und löschen“ (Smart Permissions) gehört fest zum Bereich Gruppen und steht offen in der Rechteliste. Im Profil „Anpassen“ lässt es sich abwählen.
 - **Check:** „Wann“ und „von welchem Domänencontroller“ gibt es nur für Änderungen im AD (Account, Rechte an OUs, Exchange-Rollengruppen, lokale Gruppen auf einem Domänencontroller). Bei lokalen Gruppen eines Mitgliedservers und im SQL-Server zeigt Check nur, dass etwas fehlt.
+
+## Lizenz
+
+MIT-Lizenz, Copyright © 2026 Connectware Distributions GmbH – siehe [`LICENSE`](LICENSE). Nutzung, Änderung und Weitergabe sind frei, solange der Copyright- und Lizenzhinweis erhalten bleibt. Das Skript enthält keine Fremdkomponenten.

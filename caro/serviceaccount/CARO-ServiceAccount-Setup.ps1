@@ -1,6 +1,6 @@
 # CARO-ServiceAccount-Setup.ps1 - Einzeldatei-Fassung (nicht von Hand bearbeiten)
 # Erzeugt aus src/ mit scripts/build_single_file.py. Der Hash dient nur der Aktualitaetspruefung.
-# Quell-Hash: 9a740e656e1efa991e67230e787f1db732c236f1b1dcc51a6262cf108d792472
+# Quell-Hash: 35b2d1773bb1e8460e6e8b76eccff216bd33d63dfc8db4ce5a60a19b807a65be
 <#
 .SYNOPSIS
     Legt einen Service-Account fuer die CARO-Suite an und vergibt die dafuer noetigen Rechte.
@@ -56,6 +56,12 @@
 .EXAMPLE
     .\CARO-ServiceAccount-Setup.ps1 -Mode Check
     Prueft, ob die Rechte eines frueheren Apply-Laufs noch bestehen. Exitcode 3 bei Abweichungen.
+
+.NOTES
+    Copyright (c) 2026 Connectware Distributions GmbH
+    Lizenz: MIT (siehe LICENSE). Freiwillige Zusatzarbeit, ohne Support, Pflege und Gewaehrleistung.
+    Nutzung auf eigenes Risiko; Pruefung des Codes und der Ergebnisse obliegt dem Anwender.
+    Fremdkomponenten: keine.
 #>
 #Requires -Version 5.1
 [CmdletBinding(SupportsShouldProcess = $true)]
