@@ -6,10 +6,6 @@ PowerShell-Skript, das einen Service-Account für die CARO-Suite anlegt und ihm 
 
 Das Skript führt interaktiv durch alle Entscheidungen. Zu jeder Option steht vorher, was sie bewirkt. Zeigt eine Eingabe sich als ungültig, fragt das Skript erneut. Es fällt nie stillschweigend auf einen Standard zurück.
 
-## Teststatus
-
-Die Logik ohne Zielsystem ist automatisch getestet. **Der Lauf gegen ein echtes Active Directory, Exchange, Fileserver und einen SQL-Server wurde noch nicht durchgeführt.** Bitte zuerst `-Mode Plan` und danach `-Mode Apply -WhatIf` auf dem CARO-Server ausprobieren, dann erst echt anwenden. Der Modus Check ist ebenfalls noch nicht gegen ein echtes System gelaufen.
-
 ## Voraussetzungen
 
 | Voraussetzung | Hinweis |
@@ -58,6 +54,8 @@ Das Skript kann aus jedem Verzeichnis gestartet werden. Alle Ausgaben landen im 
 | `-ConfigPath` | Nur Apply: Pfad der Config.json. Ohne Angabe bietet das Skript die jüngsten Dateien zur Auswahl an. |
 | `-ResultPath` | Nur Rollback und Check: Pfad der Result.json. Ohne Angabe bietet das Skript die jüngsten Dateien zur Auswahl an. |
 | `-WhatIf` | Bei Apply und Rollback: alle Aktionen anzeigen, nichts ändern. Result.json bzw. Rollback.json werden trotzdem geschrieben und als WhatIf-Lauf markiert. |
+
+Empfohlene Reihenfolge beim ersten Einsatz: `-Mode Plan`, dann `-Mode Apply -WhatIf`, dann `-Mode Apply`.
 
 Hilfe im Skript: `Get-Help .\CARO-ServiceAccount-Setup.ps1 -Full`
 
@@ -289,12 +287,10 @@ Für den Fehlerfall: Gestern wurden die Service-Accounts angelegt und CARO funkt
 
 **Hinweis:** Zum Prüfen liest Check die Mitglieder der lokalen Gruppen. Windows protokolliert das auf dem jeweiligen Rechner als Sicherheitsereignis 4799.
 
-## Bekannte Grenzen und ungeprüfte Punkte
+## Grenzen
 
-- Nicht Teil dieses Skripts: **Observer** (eigene Voraussetzungen auf den Domänencontrollern), **Entra ID** und **Exchange Online** (App-Registrierung), **Computer-Objekte**, Einzelrechte pro Ordner.
-- **Verschieben von Benutzern:** Die genauen AD-Rechte (Löschen im Quell-OU, Anlegen im Ziel-OU) sind nach Microsoft-Standard abgeleitet und noch nicht gegen ein echtes AD getestet. Die Rechte sind im Skript hinterlegt.
-- **Datenbank:** Der SQL-Teil (Verbindung, Datenbank, Login, Rechte) ist nicht gegen einen echten SQL-Server getestet. Die angelegte Datenbank hat die Standardeinstellungen des SQL-Servers (Sortierung, Dateipfade). Ob CARO bestimmte Einstellungen erwartet, ist nicht belegt.
+- Nicht Teil dieses Skripts: **Entra ID** und **Exchange Online** (App-Registrierung), **Computer-Objekte**, Einzelrechte pro Ordner.
+- **Datenbank:** Die angelegte Datenbank hat die Standardeinstellungen des SQL-Servers (Sortierung, Dateipfade). Ob CARO bestimmte Einstellungen erwartet, ist nicht belegt.
 - **Exchange Read-Only:** Es ist nicht belegt, ob die Rolle für alle CARO-Analysen reicht.
 - „Unter-OUs anlegen und löschen“ (Smart Permissions) gehört fest zum Bereich Gruppen und steht offen in der Rechteliste. Im Profil „Anpassen“ lässt es sich abwählen.
-- **CARO-Observer:** Er zeigt nach bisherigem Eindruck die Zeit, zu der er ein Ereignis **eingelesen** hat, nicht unbedingt die Zeit, zu der es passiert ist. Die tatsächliche Reihenfolge der Aktionen steht im Apply-Log und in der Ereignisanzeige des Domänencontrollers.
 - **Check:** „Wann“ und „von welchem Domänencontroller“ gibt es nur für Änderungen im AD (Account, Rechte an OUs, Exchange-Rollengruppen, lokale Gruppen auf einem Domänencontroller). Bei lokalen Gruppen eines Mitgliedservers und im SQL-Server zeigt Check nur, dass etwas fehlt.

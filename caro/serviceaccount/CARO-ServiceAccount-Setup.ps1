@@ -1,6 +1,6 @@
 # CARO-ServiceAccount-Setup.ps1 - Einzeldatei-Fassung (nicht von Hand bearbeiten)
 # Erzeugt aus src/ mit scripts/build_single_file.py. Der Hash dient nur der Aktualitaetspruefung.
-# Quell-Hash: 85f83c48bc98cb74e533c9b9aa59fb7b8cdba7fefaa3b86917a0eb40d1af00da
+# Quell-Hash: 9a740e656e1efa991e67230e787f1db732c236f1b1dcc51a6262cf108d792472
 <#
 .SYNOPSIS
     Legt einen Service-Account fuer die CARO-Suite an und vergibt die dafuer noetigen Rechte.
@@ -1122,7 +1122,6 @@ function ConvertTo-CaroReportMarkdown {
     [void]$sb.AppendLine('## Hinweise')
     [void]$sb.AppendLine('')
     [void]$sb.AppendLine('- Exchange Online und Entra ID werden in CARO ueber die App-Registrierung "CARO-Suite M365 Connector" angebunden, nicht ueber dieses Skript.')
-    [void]$sb.AppendLine('- Der Observer (Ueberwachung von AD-Security-Events) braucht eigene Voraussetzungen auf den Domaenencontrollern und ist nicht Teil dieses Skripts.')
     [void]$sb.AppendLine('')
     [void]$sb.AppendLine('## Naechster Schritt')
     [void]$sb.AppendLine('')
@@ -1728,7 +1727,7 @@ function Show-CaroOverview {
     Write-CaroMessage -Message 'Sie waehlen gleich, fuer welche Bereiche dieser Account sein soll. Fuer weitere Accounts rufen Sie das Skript erneut auf.' -Level 'INFO'
     Write-Host ''
     Write-CaroMessage -Message 'Am Ende sehen Sie eine Zusammenfassung aller Aktionen (Was, Wo, Warum). Erst dann entscheiden Sie ueber Apply.' -Level 'INFO'
-    Write-CaroMessage -Message 'Nicht Teil dieses Skripts: Observer-Voraussetzungen auf den Domaenencontrollern, Entra ID und Exchange Online (App-Registrierung).' -Level 'INFO'
+    Write-CaroMessage -Message 'Nicht Teil dieses Skripts: Entra ID und Exchange Online (App-Registrierung).' -Level 'INFO'
 }
 
 # Zeigt eine Aktionsliste mit Was, Wo, Warum.
