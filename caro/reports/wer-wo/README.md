@@ -89,10 +89,6 @@ Beide Bibliotheken sind in `CARO-Berechtigungen.html` eingebettet, damit die Dat
 
 Die vollständigen Lizenztexte stehen in [`THIRD-PARTY-LICENSES.md`](THIRD-PARTY-LICENSES.md).
 
-## Quellcode und Bauvorgang
-
-Veröffentlicht wird die fertige Datei `CARO-Berechtigungen.html`. Quelldateien, Build- und Testskripte sind nicht Teil dieser Veröffentlichung.
-
 ## Lizenz
 
 MIT-Lizenz, Copyright © 2026 Connectware Distributions GmbH – siehe [`LICENSE`](LICENSE). Nutzung, Änderung und Weitergabe sind frei, solange der Copyright- und Lizenzhinweis erhalten bleibt.
