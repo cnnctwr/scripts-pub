@@ -1,6 +1,6 @@
 # CARO-ServiceAccount-Setup.ps1 - Einzeldatei-Fassung (nicht von Hand bearbeiten)
 # Erzeugt aus src/ mit scripts/build_single_file.py. Der Hash dient nur der Aktualitaetspruefung.
-# Quell-Hash: bcccab49a0d8aec4ad0cf709d8d1be006e8f5db442313e4ffd47c9eb6c401c53
+# Quell-Hash: 85f83c48bc98cb74e533c9b9aa59fb7b8cdba7fefaa3b86917a0eb40d1af00da
 <#
 .SYNOPSIS
     Legt einen Service-Account fuer die CARO-Suite an und vergibt die dafuer noetigen Rechte.
@@ -9,30 +9,32 @@
     DIESES SKRIPT MUSS AUF DEM CARO-SERVER AUSGEFUEHRT WERDEN.
 
     Das Skript fuehrt interaktiv durch alle Entscheidungen und erklaert vorher, was jede Option bewirkt.
-    Es arbeitet in drei Modi:
+    Es arbeitet in vier Modi:
 
       Plan      Fragen stellen, Umgebung nur lesend pruefen, Config.json und Report.md erzeugen.
                 Aendert nichts.
       Apply     Eine Config.json ausfuehren. Zeigt vorher eine Zusammenfassung und verlangt die
                 ausdrueckliche Bestaetigung. Schreibt Result.json.
       Rollback  Baut zurueck, was ein frueherer Apply-Lauf NEU angelegt hat (nach Result.json).
+      Check     Prueft, ob der Soll-Zustand eines frueheren Apply-Laufs (nach Result.json) heute noch
+                besteht, z. B. wenn CARO ploetzlich nicht mehr zugreifen kann. Aendert nichts.
 
     Alle Ausgaben (Log, Config, Result, Report) landen im Ordner
     "CARO-ServiceAccount-Setup-Logs" neben diesem Skript, unabhaengig vom aktuellen Arbeitsverzeichnis.
     Das Laufzeit-Log (<Zeitstempel>-CARO-SA-<Modus>.log) wird ab der ersten Zeile geschrieben.
 
-    Weitergabe: Die Einzeldatei-Fassung (dist\CARO-ServiceAccount-Setup.ps1) braucht keine weiteren Dateien.
-    Die Attributliste ist darin eingebettet. Eine Datei CARO-AD-Attributes.json hat Vorrang, zuerst die neben
-    dem Skript, dann die im Ordner CARO-ServiceAccount-Setup-Logs. Dort legt das Skript auf Wunsch die Vorlage ab.
+    Das Skript braucht keine weiteren Dateien. Die Attributliste ist darin eingebettet. Eine Datei
+    CARO-AD-Attributes.json hat Vorrang, zuerst die neben dem Skript, dann die im Ordner
+    CARO-ServiceAccount-Setup-Logs. Dort legt das Skript auf Wunsch die Vorlage ab.
 
 .PARAMETER Mode
-    Plan, Apply oder Rollback. Ohne Angabe fragt das Skript nach dem Modus.
+    Plan, Apply, Rollback oder Check. Ohne Angabe fragt das Skript nach dem Modus.
 
 .PARAMETER ConfigPath
     Nur fuer Apply: Pfad der Config.json. Ohne Angabe wird eine der letzten Dateien zur Auswahl angeboten.
 
 .PARAMETER ResultPath
-    Nur fuer Rollback: Pfad der Result.json. Ohne Angabe wird eine der letzten Dateien zur Auswahl angeboten.
+    Nur fuer Rollback und Check: Pfad der Result.json. Ohne Angabe wird eine der letzten Dateien zur Auswahl angeboten.
 
 .PARAMETER WhatIf
     Zeigt bei Apply und Rollback alle Aktionen, ohne etwas zu aendern. Result.json bzw. Rollback.json
@@ -50,11 +52,15 @@
 
 .EXAMPLE
     .\CARO-ServiceAccount-Setup.ps1 -Mode Rollback
+
+.EXAMPLE
+    .\CARO-ServiceAccount-Setup.ps1 -Mode Check
+    Prueft, ob die Rechte eines frueheren Apply-Laufs noch bestehen. Exitcode 3 bei Abweichungen.
 #>
 #Requires -Version 5.1
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
-    [ValidateSet('Plan', 'Apply', 'Rollback')]
+    [ValidateSet('Plan', 'Apply', 'Rollback', 'Check')]
     [string]$Mode,
 
     [string]$ConfigPath = '',
@@ -969,7 +975,7 @@ function Get-CaroDomainControllerWarnings {
         }
         if ($sids.Count -eq 0) { continue }
         $groups = @($sids | ForEach-Object { if ($consequence.ContainsKey($_)) { $consequence[$_] } else { $_ } })
-        $warnings += ("{0} ist ein Domaenencontroller. Dort sind die 'lokalen' Gruppen Domaenengruppen (Container Builtin) und gelten fuer die ganze Domaene. Der Account wird Mitglied von: {1}. In der Praxis sollten CARO-Server und Fileserver keine Domaenencontroller sein. Das Skript arbeitet trotzdem weiter." -f $dc, ($groups -join '; '))
+        $warnings += ("{0} ist ein Domaenencontroller. Dort sind die 'lokalen' Gruppen Domaenengruppen (Container Builtin) und gelten fuer die ganze Domaene. Der Account wird Mitglied von: {1}. Auf einem Domaenencontroller darf sich ein Konto ausserdem eventuell nicht lokal anmelden (Recht 'Lokale Anmeldung zulassen'). Das betrifft z. B. das Datenbankkonto, das der CARO-Configurator auf diesem Rechner anmeldet. In der Praxis sollten CARO-Server und Fileserver keine Domaenencontroller sein. Das Skript arbeitet trotzdem weiter." -f $dc, ($groups -join '; '))
     }
     return $warnings
 }
@@ -1671,6 +1677,7 @@ function Show-CaroBanner {
         'Plan' { Write-CaroMessage -Message 'Modus PLAN: Fragen stellen und die Umgebung pruefen. Es wird NICHTS geaendert.' -Level 'INFO' }
         'Apply' { Write-CaroMessage -Message 'Modus APPLY: Die geplanten Aenderungen werden durchgefuehrt, nachdem Sie bestaetigt haben.' -Level 'INFO' }
         'Rollback' { Write-CaroMessage -Message 'Modus ROLLBACK: Nur das, was dieses Skript angelegt hat, wird wieder entfernt.' -Level 'INFO' }
+        'Check' { Write-CaroMessage -Message 'Modus CHECK: Pruefen, ob der Soll-Zustand eines frueheren Apply-Laufs noch besteht. Es wird NICHTS geaendert.' -Level 'INFO' }
     }
     Write-Host ''
     Write-CaroMessage -Message 'WICHTIG: Dieses Skript muss auf dem CARO-SERVER ausgefuehrt werden.' -Level 'WARN'
@@ -1679,6 +1686,7 @@ function Show-CaroBanner {
         'Plan' { Write-CaroMessage -Message 'Bedient der Account Active Directory, Fileserver oder Exchange, wird er bei Apply in die lokalen Administratoren DIESES Rechners eingetragen. Der Plan selbst aendert nichts.' -Level 'INFO' }
         'Apply' { Write-CaroMessage -Message 'Bedient der Account Active Directory, Fileserver oder Exchange, wird er in die lokalen Administratoren DIESES Rechners eingetragen.' -Level 'INFO' }
         'Rollback' { Write-CaroMessage -Message 'Der Rueckbau entfernt nur, was der gewaehlte Apply-Lauf neu angelegt hat, gegebenenfalls auch den Eintrag in den lokalen Administratoren dieses Rechners. Es wird nichts hinzugefuegt.' -Level 'INFO' }
+        'Check' { Write-CaroMessage -Message 'Die Pruefung liest unter anderem die lokalen Administratoren DIESES Rechners. Sie muss auf dem CARO-Server laufen, auf dem Apply ausgefuehrt wurde.' -Level 'INFO' }
     }
     Write-Host ''
     return (Read-CaroYesNo -Prompt ('Ist {0} der CARO-Server?' -f [System.Environment]::MachineName) -Default $false)
@@ -1689,10 +1697,11 @@ function Select-CaroMode {
     $options = @(
         [pscustomobject]@{ Key = '1'; Label = 'Plan'; Explain = "Fragen stellen, Umgebung pruefen, Config und Report erzeugen.`nAendert nichts." },
         [pscustomobject]@{ Key = '2'; Label = 'Apply'; Explain = "Eine vorhandene Config ausfuehren (mit Zusammenfassung und Bestaetigung)." },
-        [pscustomobject]@{ Key = '3'; Label = 'Rollback'; Explain = "Zurueckbauen, was ein frueherer Apply-Lauf angelegt hat." }
+        [pscustomobject]@{ Key = '3'; Label = 'Rollback'; Explain = "Zurueckbauen, was ein frueherer Apply-Lauf angelegt hat." },
+        [pscustomobject]@{ Key = '4'; Label = 'Check'; Explain = "Pruefen, ob die Rechte eines frueheren Apply-Laufs noch bestehen.`nAendert nichts." }
     )
     $c = Read-CaroChoice -Title 'Welchen Modus moechten Sie starten?' -Options $options -Default '1'
-    switch ($c) { '1' { return 'Plan' } '2' { return 'Apply' } default { return 'Rollback' } }
+    switch ($c) { '1' { return 'Plan' } '2' { return 'Apply' } '3' { return 'Rollback' } default { return 'Check' } }
 }
 
 # Uebersicht: Was kommt auf den Ausfuehrenden zu? Wird aus dem Katalog erzeugt und ist daher immer aktuell.
@@ -2823,6 +2832,8 @@ function Invoke-CaroApply {
         $ConfigPath = Select-CaroInputFile -Pattern '*-CARO-SA-Config.json' -Title 'Welche Config soll ausgefuehrt werden?'
     }
     if (-not (Test-Path -LiteralPath $ConfigPath)) { throw ("Die Config-Datei wurde nicht gefunden: {0}" -f $ConfigPath) }
+    # Voller Pfad, damit der Check-Modus die Config spaeter wiederfindet.
+    $ConfigPath = (Resolve-Path -LiteralPath $ConfigPath).Path
     Write-CaroLog -Level 'INFO' -Message 'Config geladen' -Object $ConfigPath
 
     $config = (Read-CaroTextFile -Path $ConfigPath) | ConvertFrom-Json
@@ -2905,6 +2916,7 @@ function Invoke-CaroApply {
             ConfigPath      = $ConfigPath
             ComputerName    = [System.Environment]::MachineName
             ExecutedBy      = ('{0}\{1}' -f [System.Environment]::UserDomainName, [System.Environment]::UserName)
+            AccountSid      = $(if ($ctx.Sid) { [string]$ctx.Sid.Value } else { $null })
             StartedAt       = $startedAt
             FinishedAt      = (Get-Date).ToString('o')
             DryRun          = $DryRun
@@ -3296,6 +3308,32 @@ function Test-CaroSqlDbOwnerMember {
     return [pscustomobject]@{ UserExists = ([int]$r[0].U -gt 0); IsOwner = ([int]$r[0].O -eq 1) }
 }
 
+# Zustand eines Logins fuer die Pruefung: vorhanden, deaktiviert, Verbindung verweigert (DENY CONNECT SQL)?
+function Get-CaroSqlLoginState {
+    param(
+        [Parameter(Mandatory = $true)][string]$Server,
+        [string]$Instance = '',
+        [Parameter(Mandatory = $true)][string]$LoginName
+    )
+    $q = "SELECT sp.is_disabled AS D, (SELECT COUNT(*) FROM sys.server_permissions p WHERE p.grantee_principal_id = sp.principal_id AND p.permission_name = 'CONNECT SQL' AND p.state = 'D') AS N FROM sys.server_principals sp WHERE sp.name = @n"
+    $r = @(Invoke-CaroSql -Server $Server -Instance $Instance -Query $q -Parameters @{ n = $LoginName })
+    if ($r.Count -eq 0) { return [pscustomobject]@{ Exists = $false; Disabled = $false; ConnectDenied = $false } }
+    return [pscustomobject]@{ Exists = $true; Disabled = ([int]$r[0].D -eq 1); ConnectDenied = ([int]$r[0].N -gt 0) }
+}
+
+# Zustand des Datenbank-Benutzers fuer die Pruefung: vorhanden, mit dem Login verbunden (gleiche SID), db_owner?
+function Get-CaroSqlDbUserState {
+    param(
+        [Parameter(Mandatory = $true)][string]$Server,
+        [string]$Instance = '',
+        [Parameter(Mandatory = $true)][string]$DbName,
+        [Parameter(Mandatory = $true)][string]$LoginName
+    )
+    $q = "SELECT (SELECT COUNT(*) FROM sys.database_principals WHERE name = @n) AS U, (SELECT COUNT(*) FROM sys.database_principals dp JOIN sys.server_principals sp ON sp.sid = dp.sid WHERE dp.name = @n) AS L, ISNULL(IS_ROLEMEMBER('db_owner', @n), 0) AS O"
+    $r = @(Invoke-CaroSql -Server $Server -Instance $Instance -Database $DbName -Query $q -Parameters @{ n = $LoginName })
+    return [pscustomobject]@{ UserExists = ([int]$r[0].U -gt 0); LinkedToLogin = ([int]$r[0].L -gt 0); IsOwner = ([int]$r[0].O -eq 1) }
+}
+
 function Test-CaroSqlDbCreatorMember {
     param(
         [Parameter(Mandatory = $true)][string]$Server,
@@ -3447,6 +3485,579 @@ function New-CaroSqlScriptText {
     return $sb.ToString()
 }
 
+# ===== 11-Check.ps1 =====
+# 11-Check.ps1
+# Der Check-Modus: vergleicht den Soll-Zustand eines frueheren Apply-Laufs (Result.json und die zugehoerige
+# Config.json) mit dem heutigen Zustand. Er AENDERT NICHTS, er liest nur.
+# Typischer Anlass: Gestern lief CARO, heute nicht mehr, weil eine Richtlinie oder ein Kollege etwas entfernt hat.
+# Ergebnis je Pruefpunkt: OK, Abweichung oder nicht pruefbar. Wann eine Aenderung im AD passiert ist und von
+# welchem Domaenencontroller sie kam, liest der Modus aus den Replikationsdaten des AD (nicht, wer es war).
+
+$script:CaroAdServer = $null
+
+function New-CaroCheckItem {
+    param(
+        [string]$Area,
+        [string]$Item,
+        [string]$Where,
+        [ValidateSet('OK', 'Abweichung', 'NichtPruefbar')][string]$Status,
+        [string[]]$Details = @(),
+        [string]$ChangeInfo = ''
+    )
+    return [pscustomobject]@{ Area = $Area; Item = $Item; Where = $Where; Status = $Status; Details = @($Details); ChangeInfo = $ChangeInfo }
+}
+
+function Get-CaroCheckStatusLabel {
+    param([string]$Status)
+    switch ($Status) {
+        'OK' { return 'OK' }
+        'Abweichung' { return 'ABWEICHUNG' }
+        default { return 'NICHT PRUEFBAR' }
+    }
+}
+
+# Sucht die Config.json zu einem Apply-Lauf: erst der gespeicherte Pfad, dann im Ordner der Logdateien
+# und im Ordner der Result-Datei nach derselben ConfigurationId.
+function Find-CaroConfigForResult {
+    param(
+        [Parameter(Mandatory = $true)]$Result,
+        [string]$ResultPath = ''
+    )
+    if ($Result.ConfigPath -and (Test-Path -LiteralPath ([string]$Result.ConfigPath))) { return [string]$Result.ConfigPath }
+    $folders = @(Get-CaroLogFolder)
+    if ($ResultPath) { $folders += (Split-Path -Parent $ResultPath) }
+    foreach ($folder in ($folders | Select-Object -Unique)) {
+        foreach ($f in @(Get-ChildItem -LiteralPath $folder -Filter '*-CARO-SA-Config.json' -File -ErrorAction SilentlyContinue)) {
+            try {
+                $c = (Read-CaroTextFile -Path $f.FullName) | ConvertFrom-Json
+                if ($c.ConfigurationId -eq $Result.ConfigurationId) { return $f.FullName }
+            }
+            catch { }
+        }
+    }
+    return $null
+}
+
+# Ein Domaenencontroller fuer die Abfrage der Replikationsdaten (einmal suchen und merken).
+function Get-CaroAdServer {
+    if ($script:CaroAdServer) { return $script:CaroAdServer }
+    $dc = Get-ADDomainController -Discover -ErrorAction Stop
+    $script:CaroAdServer = [string](@($dc.HostName)[0])
+    return $script:CaroAdServer
+}
+
+# "CN=NTDS Settings,CN=DC01,CN=Servers,..." wird zu "DC01".
+function ConvertTo-CaroDcName {
+    param([string]$Identity)
+    if ($Identity -match '^CN=NTDS Settings,CN=([^,]+),') { return $Matches[1] }
+    return $Identity
+}
+
+function Format-CaroChangeTime {
+    param($Time)
+    return ([datetime]$Time).ToLocalTime().ToString('yyyy-MM-dd HH:mm:ss')
+}
+
+# Wann wurde eines der Attribute zuletzt geaendert, und von welchem Domaenencontroller kam die Aenderung?
+# Liefert einen Satz fuer den Report oder einen leeren Text, wenn es nicht lesbar ist.
+function Get-CaroAttributeChangeInfo {
+    param(
+        [Parameter(Mandatory = $true)][string]$Dn,
+        [Parameter(Mandatory = $true)][string[]]$Attributes,
+        [string]$Label = 'Zuletzt geaendert'
+    )
+    try {
+        $md = @(Get-ADReplicationAttributeMetadata -Object $Dn -Server (Get-CaroAdServer) -Properties $Attributes -ErrorAction Stop |
+                Where-Object { $Attributes -contains $_.AttributeName } |
+                Sort-Object LastOriginatingChangeTime -Descending)
+        if ($md.Count -eq 0) { return '' }
+        return ('{0} am {1}, die Aenderung kam vom Domaenencontroller {2}.' -f $Label, (Format-CaroChangeTime $md[0].LastOriginatingChangeTime), (ConvertTo-CaroDcName -Identity ([string]$md[0].LastOriginatingChangeDirectoryServerIdentity)))
+    }
+    catch { return '' }
+}
+
+# Wann wurde ein Mitglied aus einer AD-Gruppe entfernt, und von welchem Domaenencontroller kam die Aenderung?
+function Get-CaroMemberRemovalInfo {
+    param(
+        [Parameter(Mandatory = $true)][string]$GroupDn,
+        [Parameter(Mandatory = $true)][string]$MemberDn
+    )
+    try {
+        $md = @(Get-ADReplicationAttributeMetadata -Object $GroupDn -Server (Get-CaroAdServer) -Properties member -ShowAllLinkedValues -ErrorAction Stop |
+                Where-Object { [string]$_.AttributeValue -ieq $MemberDn -and $_.LastOriginatingDeleteTime -and ([datetime]$_.LastOriginatingDeleteTime).Year -gt 1601 })
+        if ($md.Count -eq 0) { return '' }
+        return ('Aus der Gruppe entfernt am {0}, die Aenderung kam vom Domaenencontroller {1}.' -f (Format-CaroChangeTime $md[0].LastOriginatingDeleteTime), (ConvertTo-CaroDcName -Identity ([string]$md[0].LastOriginatingChangeDirectoryServerIdentity)))
+    }
+    catch { return '' }
+}
+
+# Account mit den Eigenschaften, die fuer die Anmeldung von CARO zaehlen. Erst ueber die SID, sonst ueber den Namen.
+function Get-CaroAccountDetails {
+    param(
+        [string]$Sid = '',
+        [Parameter(Mandatory = $true)][string]$Sam
+    )
+    $props = @('Enabled', 'LockedOut', 'AccountExpirationDate', 'PasswordExpired', 'pwdLastSet', 'PasswordNeverExpires')
+    $bySid = $null
+    if ($Sid) {
+        try { $bySid = Get-ADUser -Identity $Sid -Properties $props -ErrorAction Stop } catch { $bySid = $null }
+    }
+    $bySam = $null
+    if (-not $bySid) {
+        try { $bySam = Get-ADUser -Filter ("SamAccountName -eq '{0}'" -f $Sam) -Properties $props -ErrorAction Stop | Select-Object -First 1 } catch { $bySam = $null }
+    }
+    return [pscustomobject]@{ BySid = $bySid; BySam = $bySam }
+}
+
+# Prueft den Account. Liefert einen Pruefpunkt.
+function Test-CaroCheckAccount {
+    param(
+        [Parameter(Mandatory = $true)]$Params,
+        [string]$Sid = ''
+    )
+    $sam = [string]$Params.Sam
+    $area = 'Konto'
+    $item = "Account '$sam'"
+    $d = Get-CaroAccountDetails -Sid $Sid -Sam $sam
+    $u = $d.BySid
+    if (-not $u) {
+        if ($d.BySam -and $Sid) {
+            return (New-CaroCheckItem -Area $area -Item $item -Where ([string]$d.BySam.DistinguishedName) -Status 'Abweichung' `
+                    -Details @(("Der Account wurde geloescht und unter demselben Namen neu angelegt. Er hat eine andere SID ({0} statt {1}). Alle Rechte haengen an der alten SID und fehlen dem neuen Account." -f $d.BySam.SID.Value, $Sid)))
+        }
+        if ($d.BySam) { $u = $d.BySam }
+        else {
+            return (New-CaroCheckItem -Area $area -Item $item -Where ([string]$Params.TargetOu) -Status 'Abweichung' -Details @('Der Account existiert nicht mehr im AD (geloescht).'))
+        }
+    }
+    $dn = [string]$u.DistinguishedName
+    $problems = @()
+    $attrs = @()
+    if ($u.SamAccountName -and ([string]$u.SamAccountName) -ine $sam) {
+        $problems += ("Der Account wurde umbenannt: Er heisst jetzt '{0}'. CARO meldet sich weiter mit '{1}' an." -f $u.SamAccountName, $sam)
+        $attrs += 'sAMAccountName'
+    }
+    if ($u.Enabled -eq $false) { $problems += 'Der Account ist deaktiviert.'; $attrs += 'userAccountControl' }
+    if ($u.LockedOut -eq $true) { $problems += 'Der Account ist gesperrt (zu viele Fehlanmeldungen, z. B. mit einem alten Kennwort).'; $attrs += 'lockoutTime' }
+    if ($u.AccountExpirationDate -and ([datetime]$u.AccountExpirationDate) -lt (Get-Date)) {
+        $problems += ('Der Account ist abgelaufen (Ablaufdatum {0}).' -f ([datetime]$u.AccountExpirationDate).ToString('yyyy-MM-dd HH:mm'))
+        $attrs += 'accountExpires'
+    }
+    if ($null -ne $u.pwdLastSet -and [int64]$u.pwdLastSet -eq 0) { $problems += 'Das Kennwort muss bei der naechsten Anmeldung geaendert werden. CARO kann sich damit nicht anmelden.'; $attrs += 'pwdLastSet' }
+    elseif ($u.PasswordExpired -eq $true) { $problems += 'Das Kennwort ist abgelaufen.'; $attrs += 'pwdLastSet' }
+    if (-not $Params.Adopt -and [bool]$Params.PasswordNeverExpires -and $u.PasswordNeverExpires -eq $false) {
+        $problems += 'Die Einstellung "Kennwort laeuft nie ab" wurde entfernt. Das Kennwort laeuft jetzt nach der Richtlinie der Domaene ab.'
+        $attrs += 'userAccountControl'
+    }
+    if (-not $Params.Adopt -and $Params.TargetOu) {
+        $parent = Get-CaroParentDn -Dn $dn
+        if ($parent -and $parent -ine [string]$Params.TargetOu) {
+            $problems += ("Der Account wurde in eine andere OU verschoben: {0} (vorher {1}). Dort koennen andere Gruppenrichtlinien gelten." -f $parent, $Params.TargetOu)
+        }
+    }
+    if ($problems.Count -eq 0) {
+        return (New-CaroCheckItem -Area $area -Item $item -Where $dn -Status 'OK' -Details @('Vorhanden, aktiv, nicht gesperrt, nicht abgelaufen.'))
+    }
+    $info = ''
+    if ($attrs.Count -gt 0) { $info = Get-CaroAttributeChangeInfo -Dn $dn -Attributes @($attrs | Select-Object -Unique) }
+    return (New-CaroCheckItem -Area $area -Item $item -Where $dn -Status 'Abweichung' -Details $problems -ChangeInfo $info)
+}
+
+# DN des Accounts fuer die Suche in den Replikationsdaten von Gruppen (oder $null).
+function Get-CaroAccountDn {
+    param([string]$Sid = '', [string]$Sam = '')
+    try {
+        if ($Sid) { return [string](Get-ADUser -Identity $Sid -ErrorAction Stop).DistinguishedName }
+        $u = Get-CaroExistingAccount -Sam $Sam
+        if ($u) { return [string]$u.DistinguishedName }
+    }
+    catch { }
+    return $null
+}
+
+# Prueft eine Mitgliedschaft in einer lokalen Gruppe (CARO-Server oder Fileserver).
+function Test-CaroCheckLocalGroup {
+    param(
+        [Parameter(Mandatory = $true)]$Action,
+        [string]$Sid = ''
+    )
+    $p = $Action.Params
+    if ($Action.Area -eq 'CARO-Server') { $area = 'CARO-Server' } else { $area = 'Fileserver' }
+    $item = "Mitglied der lokalen Gruppe '{0}'" -f $p.GroupLabel
+    $where = '{0} {1}' -f $area, $p.ComputerLabel
+    try {
+        $r = Invoke-CaroLocalGroup -Computer $p.Computer -GroupSid $p.GroupSid -Sam $p.Sam -Operation 'Test'
+    }
+    catch {
+        return (New-CaroCheckItem -Area $area -Item $item -Where $where -Status 'NichtPruefbar' -Details @(('Der Rechner ist nicht erreichbar: {0}' -f $_.Exception.Message)))
+    }
+    switch ($r.Status) {
+        'IsMember' { return (New-CaroCheckItem -Area $area -Item $item -Where $where -Status 'OK') }
+        'NotMember' {
+            $info = ''
+            # Auf einem Domaenencontroller sind die lokalen Gruppen Domaenengruppen, dann steht die Entfernung in den Replikationsdaten.
+            if (Test-CaroDomainController -Computer ([string]$p.ComputerLabel)) {
+                try {
+                    $g = Get-ADGroup -Identity ([string]$p.GroupSid) -ErrorAction Stop
+                    $memberDn = Get-CaroAccountDn -Sid $Sid -Sam ([string]$p.Sam)
+                    if ($memberDn) { $info = Get-CaroMemberRemovalInfo -GroupDn ([string]$g.DistinguishedName) -MemberDn $memberDn }
+                }
+                catch { $info = '' }
+            }
+            return (New-CaroCheckItem -Area $area -Item $item -Where $where -Status 'Abweichung' -Details @(("Der Account ist nicht mehr Mitglied der Gruppe '{0}'." -f $p.GroupLabel)) -ChangeInfo $info)
+        }
+        default { return (New-CaroCheckItem -Area $area -Item $item -Where $where -Status 'NichtPruefbar' -Details @([string]$r.Message)) }
+    }
+}
+
+function Test-CaroCheckExchange {
+    param(
+        [Parameter(Mandatory = $true)]$Action,
+        [string]$Sid = ''
+    )
+    $p = $Action.Params
+    $item = "Mitglied der Rollengruppe '{0}'" -f $p.RoleGroup
+    try { $s = Invoke-CaroExchangeMember -RoleGroup $p.RoleGroup -Sam $p.Sam -Operation 'Test' }
+    catch {
+        return (New-CaroCheckItem -Area 'Exchange' -Item $item -Where 'Exchange (On-Premises)' -Status 'NichtPruefbar' -Details @(('Exchange ist nicht abfragbar: {0}' -f $_.Exception.Message)))
+    }
+    if ($s -eq 'IsMember') { return (New-CaroCheckItem -Area 'Exchange' -Item $item -Where 'Exchange (On-Premises)' -Status 'OK') }
+    $info = ''
+    try {
+        $g = Get-RoleGroup -Identity $p.RoleGroup -ErrorAction Stop
+        $memberDn = Get-CaroAccountDn -Sid $Sid -Sam ([string]$p.Sam)
+        if ($memberDn -and $g.DistinguishedName) { $info = Get-CaroMemberRemovalInfo -GroupDn ([string]$g.DistinguishedName) -MemberDn $memberDn }
+    }
+    catch { $info = '' }
+    return (New-CaroCheckItem -Area 'Exchange' -Item $item -Where 'Exchange (On-Premises)' -Status 'Abweichung' -Details @(("Der Account ist nicht mehr Mitglied der Rollengruppe '{0}'." -f $p.RoleGroup)) -ChangeInfo $info)
+}
+
+# Prueft alle AD-Rechte einer OU auf einmal (ein Pruefpunkt je OU).
+function Test-CaroCheckOu {
+    param(
+        [Parameter(Mandatory = $true)][string]$TargetDn,
+        [Parameter(Mandatory = $true)][object[]]$Actions,
+        [string]$Sid = ''
+    )
+    $area = 'Active Directory'
+    $item = 'Rechte des Accounts in der OU (inklusive aller Unter-OUs)'
+    if (-not (Get-CaroOuDn -Dn $TargetDn)) {
+        return (New-CaroCheckItem -Area $area -Item $item -Where $TargetDn -Status 'Abweichung' -Details @('Die OU existiert nicht mehr (geloescht, umbenannt oder verschoben).'))
+    }
+    if (-not $Sid) {
+        return (New-CaroCheckItem -Area $area -Item $item -Where $TargetDn -Status 'NichtPruefbar' -Details @('Der Account wurde nicht gefunden, die Rechte lassen sich keinem Konto zuordnen.'))
+    }
+    try {
+        $sidObj = ConvertTo-CaroSid -Value $Sid
+        $total = 0
+        $missing = 0
+        $lines = @()
+        foreach ($a in $Actions) {
+            $m = Get-CaroMissingRules -Action $a -Sid $sidObj
+            $total += [int]$m.Total
+            $miss = @($m.Missing).Count
+            if ($miss -gt 0) {
+                $missing += $miss
+                $lines += ('Fehlt: {0} ({1} von {2} Zugriffseintraegen)' -f ($a.What -replace '^Recht vergeben: ', ''), $miss, $m.Total)
+            }
+        }
+    }
+    catch {
+        return (New-CaroCheckItem -Area $area -Item $item -Where $TargetDn -Status 'NichtPruefbar' -Details @(('Die Berechtigungen der OU sind nicht lesbar: {0}' -f $_.Exception.Message)))
+    }
+    if ($missing -eq 0) {
+        return (New-CaroCheckItem -Area $area -Item $item -Where $TargetDn -Status 'OK' -Details @(('Alle {0} Zugriffseintraege sind vorhanden.' -f $total)))
+    }
+    $info = Get-CaroAttributeChangeInfo -Dn $TargetDn -Attributes @('nTSecurityDescriptor') -Label 'Berechtigungen der OU zuletzt geaendert'
+    $details = @(('{0} von {1} Zugriffseintraegen fehlen.' -f $missing, $total)) + $lines
+    return (New-CaroCheckItem -Area $area -Item $item -Where $TargetDn -Status 'Abweichung' -Details $details -ChangeInfo $info)
+}
+
+function Test-CaroCheckSql {
+    param([Parameter(Mandatory = $true)]$Action)
+    $p = $Action.Params
+    $where = 'SQL-Server ' + (Get-CaroSqlInstanceName -Server ([string]$p.Server) -Instance ([string]$p.Instance))
+    try {
+        switch ($Action.Type) {
+            'SqlCreateDatabase' {
+                $item = "Datenbank '{0}'" -f $p.DbName
+                if (Test-CaroSqlDatabaseExists -Server $p.Server -Instance $p.Instance -DbName $p.DbName) { return (New-CaroCheckItem -Area 'Datenbank' -Item $item -Where $where -Status 'OK') }
+                return (New-CaroCheckItem -Area 'Datenbank' -Item $item -Where $where -Status 'Abweichung' -Details @('Die Datenbank existiert nicht mehr.'))
+            }
+            'SqlCreateLogin' {
+                $item = "Login '{0}'" -f $p.LoginName
+                $st = Get-CaroSqlLoginState -Server $p.Server -Instance $p.Instance -LoginName $p.LoginName
+                $problems = @()
+                if (-not $st.Exists) { $problems += 'Das Login existiert nicht mehr.' }
+                else {
+                    if ($st.Disabled) { $problems += 'Das Login ist deaktiviert.' }
+                    if ($st.ConnectDenied) { $problems += 'Dem Login wurde die Verbindung zum SQL-Server verweigert (DENY CONNECT SQL).' }
+                }
+                if ($problems.Count -eq 0) { return (New-CaroCheckItem -Area 'Datenbank' -Item $item -Where $where -Status 'OK') }
+                return (New-CaroCheckItem -Area 'Datenbank' -Item $item -Where $where -Status 'Abweichung' -Details $problems)
+            }
+            'SqlGrantRole' {
+                if ($p.Right -eq 'DbOwner') {
+                    $item = "db_owner in der Datenbank '{0}'" -f $p.DbName
+                    if (-not (Test-CaroSqlDatabaseExists -Server $p.Server -Instance $p.Instance -DbName $p.DbName)) {
+                        return (New-CaroCheckItem -Area 'Datenbank' -Item $item -Where $where -Status 'Abweichung' -Details @('Die Datenbank existiert nicht mehr.'))
+                    }
+                    $st = Get-CaroSqlDbUserState -Server $p.Server -Instance $p.Instance -DbName $p.DbName -LoginName $p.LoginName
+                    $problems = @()
+                    if (-not $st.UserExists) { $problems += 'Der Benutzer existiert in der Datenbank nicht mehr.' }
+                    else {
+                        if (-not $st.LinkedToLogin) { $problems += 'Der Benutzer in der Datenbank gehoert zu keinem Login mehr (verwaister Benutzer, z. B. nach Loeschen und Neuanlage des Logins).' }
+                        if (-not $st.IsOwner) { $problems += 'Der Benutzer ist nicht mehr in der Rolle db_owner.' }
+                    }
+                    if ($problems.Count -eq 0) { return (New-CaroCheckItem -Area 'Datenbank' -Item $item -Where $where -Status 'OK') }
+                    return (New-CaroCheckItem -Area 'Datenbank' -Item $item -Where $where -Status 'Abweichung' -Details $problems)
+                }
+                $item = 'Serverrolle dbcreator'
+                if (Test-CaroSqlDbCreatorMember -Server $p.Server -Instance $p.Instance -LoginName $p.LoginName) { return (New-CaroCheckItem -Area 'Datenbank' -Item $item -Where $where -Status 'OK') }
+                return (New-CaroCheckItem -Area 'Datenbank' -Item $item -Where $where -Status 'Abweichung' -Details @('Das Login ist nicht mehr in der Serverrolle dbcreator.'))
+            }
+        }
+    }
+    catch {
+        return (New-CaroCheckItem -Area 'Datenbank' -Item ([string]$Action.What) -Where $where -Status 'NichtPruefbar' -Details @(('Der SQL-Server ist nicht abfragbar: {0}' -f $_.Exception.Message)))
+    }
+}
+
+# Prueft alle Aktionen, die der Apply-Lauf erledigt hat. Liefert die Pruefpunkte in der Reihenfolge des Apply.
+function Get-CaroCheckItems {
+    param(
+        [Parameter(Mandatory = $true)][object[]]$Actions,
+        [string]$Sid = ''
+    )
+    $items = @()
+    $ouDone = @{}
+    foreach ($a in $Actions) {
+        switch ($a.Type) {
+            'CreateAccount' { $items += Test-CaroCheckAccount -Params $a.Params -Sid $Sid }
+            'AddLocalGroupMember' { $items += Test-CaroCheckLocalGroup -Action $a -Sid $Sid }
+            'AddExchangeRoleGroupMember' { $items += Test-CaroCheckExchange -Action $a -Sid $Sid }
+            'GrantAd' {
+                $dn = [string]$a.Params.TargetDn
+                if ($ouDone.ContainsKey($dn.ToLowerInvariant())) { continue }
+                $ouDone[$dn.ToLowerInvariant()] = $true
+                $same = @($Actions | Where-Object { $_.Type -eq 'GrantAd' -and ([string]$_.Params.TargetDn) -ieq $dn })
+                $items += Test-CaroCheckOu -TargetDn $dn -Actions $same -Sid $Sid
+            }
+            'WriteSqlScript' {
+                $items += New-CaroCheckItem -Area 'Datenbank' -Item ([string]$a.What) -Where 'SQL-Server (vom DBA eingerichtet)' -Status 'NichtPruefbar' `
+                    -Details @('Die SQL-Rechte hat der DBA mit der SQL-Datei vergeben. SQL-Server und Instanz sind dem Skript nicht bekannt.')
+            }
+            default { $items += Test-CaroCheckSql -Action $a }
+        }
+    }
+    return $items
+}
+
+# Config fuer die Reparatur: dieselben Aktionen, der Account gilt aber als vorhanden und wird uebernommen.
+# Apply ergaenzt damit nur, was fehlt, und laesst alles Vorhandene stehen.
+function New-CaroRepairConfig {
+    param(
+        [Parameter(Mandatory = $true)]$Config,
+        [Parameter(Mandatory = $true)]$Result
+    )
+    $copy = (ConvertTo-Json -InputObject $Config -Depth 20) | ConvertFrom-Json
+    $now = Get-Date
+    $copy.ConfigurationId = 'cfg-{0}-{1}' -f $now.ToString('yyyyMMddHHmmss'), ([guid]::NewGuid().ToString('N').Substring(0, 8))
+    $copy.PlanId = $now.ToString('o')
+    $copy.CreatedAt = $now.ToString('o')
+    $copy.ComputerName = [System.Environment]::MachineName
+    $copy.CreatedBy = ('{0}\{1}' -f [System.Environment]::UserDomainName, [System.Environment]::UserName)
+    $copy | Add-Member -NotePropertyName 'RepairOf' -NotePropertyValue ([ordered]@{ ExecutionId = $Result.ExecutionId; ConfigurationId = $Config.ConfigurationId }) -Force
+    if ($copy.Settings.Account.Kind -ne 'Sql') { $copy.Settings.Account.Adopt = $true }
+    foreach ($a in @($copy.Actions)) {
+        if ($a.Type -eq 'CreateAccount') {
+            $a.Params.Adopt = $true
+            $a.What = "Vorhandenen Account '{0}' uebernehmen (Passwort und Attribute bleiben unveraendert)" -f $a.Params.Sam
+        }
+    }
+    return $copy
+}
+
+function ConvertTo-CaroCheckReportMarkdown {
+    param(
+        [Parameter(Mandatory = $true)]$Result,
+        [Parameter(Mandatory = $true)][object[]]$Items,
+        [object[]]$NotDone = @(),
+        [string]$RepairConfigPath = '',
+        [bool]$LocalGroupsRead = $false
+    )
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.AppendLine('# CARO Service-Account: Pruefung')
+    [void]$sb.AppendLine('')
+    [void]$sb.AppendLine(('- Geprueft: {0} auf `{1}` durch `{2}`' -f (Get-Date).ToString('yyyy-MM-dd HH:mm:ss'), [System.Environment]::MachineName, ('{0}\{1}' -f [System.Environment]::UserDomainName, [System.Environment]::UserName)))
+    [void]$sb.AppendLine(('- Soll-Zustand aus dem Apply-Lauf vom {0} (Konfiguration `{1}`)' -f $Result.ExecutionId, $Result.ConfigurationId))
+    [void]$sb.AppendLine('- Diese Pruefung hat **nichts geaendert**.')
+    [void]$sb.AppendLine('')
+    $ok = @($Items | Where-Object { $_.Status -eq 'OK' }).Count
+    $dev = @($Items | Where-Object { $_.Status -eq 'Abweichung' }).Count
+    $np = @($Items | Where-Object { $_.Status -eq 'NichtPruefbar' }).Count
+    [void]$sb.AppendLine('## Ergebnis')
+    [void]$sb.AppendLine('')
+    [void]$sb.AppendLine(('OK: {0}, Abweichung: {1}, nicht pruefbar: {2}' -f $ok, $dev, $np))
+    [void]$sb.AppendLine('')
+    [void]$sb.AppendLine('| Ergebnis | Bereich | Pruefpunkt | Wo |')
+    [void]$sb.AppendLine('|---|---|---|---|')
+    foreach ($i in $Items) {
+        [void]$sb.AppendLine(('| {0} | {1} | {2} | {3} |' -f (Get-CaroCheckStatusLabel $i.Status), $i.Area, ($i.Item -replace '\|', '/'), ($i.Where -replace '\|', '/')))
+    }
+    [void]$sb.AppendLine('')
+    $bad = @($Items | Where-Object { $_.Status -ne 'OK' })
+    if ($bad.Count -gt 0) {
+        [void]$sb.AppendLine('## Einzelheiten')
+        [void]$sb.AppendLine('')
+        foreach ($i in $bad) {
+            [void]$sb.AppendLine(('### {0}: {1}' -f (Get-CaroCheckStatusLabel $i.Status), $i.Item))
+            [void]$sb.AppendLine('')
+            [void]$sb.AppendLine(('- **Wo:** {0}' -f $i.Where))
+            foreach ($d in @($i.Details)) { if ($d) { [void]$sb.AppendLine(('- {0}' -f $d)) } }
+            if ($i.ChangeInfo) { [void]$sb.AppendLine(('- **Wann:** {0}' -f $i.ChangeInfo)) }
+            [void]$sb.AppendLine('')
+        }
+    }
+    if (@($NotDone).Count -gt 0) {
+        [void]$sb.AppendLine('## Im Apply-Lauf nicht erledigt')
+        [void]$sb.AppendLine('')
+        [void]$sb.AppendLine('Diese Aktionen hat der Apply-Lauf wegen eines Fehlers nicht ausgefuehrt. Sie gehoeren deshalb nicht zum geprueften Soll-Zustand.')
+        [void]$sb.AppendLine('')
+        foreach ($n in @($NotDone)) { [void]$sb.AppendLine(('- {0}: {1}' -f $n.Id, $n.What)) }
+        [void]$sb.AppendLine('')
+    }
+    [void]$sb.AppendLine('## Hinweise')
+    [void]$sb.AppendLine('')
+    [void]$sb.AppendLine('- "Wann" stammt aus den Replikationsdaten des Active Directory: Zeitpunkt und Domaenencontroller der letzten Aenderung. Wer die Aenderung gemacht hat, steht dort nicht. Das zeigt die Ereignisanzeige des genannten Domaenencontrollers (Sicherheitsprotokoll), sofern die Ueberwachung aktiv ist.')
+    [void]$sb.AppendLine('- Kehrt eine Abweichung nach dem Beheben wieder, steckt meist eine Gruppenrichtlinie dahinter (z. B. "Eingeschraenkte Gruppen" oder lokale Benutzer und Gruppen per GPO), die die Mitglieder einer Gruppe bei jeder Aktualisierung neu festlegt.')
+    if ($LocalGroupsRead) {
+        [void]$sb.AppendLine('- Zum Pruefen der lokalen Gruppen hat das Skript deren Mitglieder gelesen. Windows protokolliert das auf dem jeweiligen Rechner als Sicherheitsereignis 4799.')
+    }
+    [void]$sb.AppendLine('')
+    if ($RepairConfigPath) {
+        [void]$sb.AppendLine('## Beheben')
+        [void]$sb.AppendLine('')
+        [void]$sb.AppendLine('Fehlende Gruppenmitgliedschaften, Rechte und SQL-Rechte setzt Apply mit dieser Config neu. Vorhandenes bleibt unveraendert, der Account wird uebernommen und nicht neu angelegt:')
+        [void]$sb.AppendLine('')
+        [void]$sb.AppendLine(('`.\CARO-ServiceAccount-Setup.ps1 -Mode Apply -ConfigPath "{0}"`' -f $RepairConfigPath))
+        [void]$sb.AppendLine('')
+        [void]$sb.AppendLine('Nicht behoben werden Eigenschaften des Accounts (deaktiviert, gesperrt, abgelaufen, Kennwort, OU). Sie sind bewusst unveraendert und muessen im Active Directory geprueft werden, weil sie auch absichtlich gesetzt sein koennen.')
+    }
+    return $sb.ToString()
+}
+
+# Der komplette Check-Lauf. Liefert den Exitcode: 0 alles OK, 1 Fehler, 2 falscher Rechner, 3 Abweichungen oder nicht pruefbar.
+function Invoke-CaroCheck {
+    param([string]$ResultPath = '')
+    if (-not $ResultPath) {
+        $ResultPath = Select-CaroInputFile -Pattern '*-CARO-SA-Result.json' -Title 'Welcher Apply-Lauf ist der Soll-Zustand?'
+    }
+    if (-not (Test-Path -LiteralPath $ResultPath)) { throw ("Die Result-Datei wurde nicht gefunden: {0}" -f $ResultPath) }
+    Write-CaroLog -Level 'INFO' -Message 'Result geladen' -Object $ResultPath
+    $result = (Read-CaroTextFile -Path $ResultPath) | ConvertFrom-Json
+    Write-CaroHeading -Text 'PRUEFUNG'
+    Write-CaroMessage -Message ('Apply-Lauf: {0} auf {1} durch {2} (Konfiguration {3})' -f $result.ExecutionId, $result.ComputerName, $result.ExecutedBy, $result.ConfigurationId) -Level 'INFO'
+
+    if ($result.DryRun) {
+        Write-CaroMessage -Message 'Diese Result-Datei stammt aus einem WhatIf-Lauf. Es wurde nichts gesetzt, also gibt es keinen Soll-Zustand zum Pruefen. Bitte die Result-Datei des echten Apply-Laufs waehlen.' -Level 'ERROR'
+        return 1
+    }
+    if ($result.ComputerName -and (ConvertTo-CaroShortName -Name ([string]$result.ComputerName)) -ne (ConvertTo-CaroShortName -Name ([System.Environment]::MachineName))) {
+        Write-CaroMessage -Message ('Abbruch: Der Apply-Lauf war auf {0}, dieses Skript laeuft auf {1}. Die Pruefung muss auf dem CARO-Server laufen, auf dem Apply ausgefuehrt wurde. Es wurde nichts geaendert.' -f $result.ComputerName, [System.Environment]::MachineName) -Level 'ERROR'
+        return 2
+    }
+
+    $configPath = Find-CaroConfigForResult -Result $result -ResultPath $ResultPath
+    if (-not $configPath) {
+        Write-CaroMessage -Message ('Die Config.json des Apply-Laufs (Konfiguration {0}) wurde nicht gefunden. Sie enthaelt die Einzelheiten des Soll-Zustands. Bitte die Datei in den Ordner CARO-ServiceAccount-Setup-Logs legen.' -f $result.ConfigurationId) -Level 'ERROR'
+        return 1
+    }
+    Write-CaroLog -Level 'INFO' -Message 'Config geladen' -Object $configPath
+    $config = (Read-CaroTextFile -Path $configPath) | ConvertFrom-Json
+
+    # Soll-Zustand: alles, was der Apply-Lauf neu gesetzt oder schon vorgefunden hat.
+    $doneIds = @($result.Entries | Where-Object { $_.Status -in @('Created', 'AlreadyPresent') } | ForEach-Object { $_.ActionId })
+    $actions = @($config.Actions | Where-Object { $doneIds -contains $_.Id })
+    $notDone = @($config.Actions | Where-Object { $doneIds -notcontains $_.Id })
+    if ($actions.Count -eq 0) {
+        Write-CaroMessage -Message 'Der Apply-Lauf hat nichts erledigt. Es gibt keinen Soll-Zustand zum Pruefen.' -Level 'ERROR'
+        return 1
+    }
+
+    $areas = @()
+    if (@($actions | Where-Object { $_.Type -eq 'AddExchangeRoleGroupMember' }).Count -gt 0) { $areas += 'Exchange' }
+    $servers = @($actions | Where-Object { $_.Area -eq 'Fileserver' } | ForEach-Object { $_.Params.Computer } | Select-Object -Unique)
+    $sqlTargets = @($actions | Where-Object { $_.Type -in @('SqlCreateDatabase', 'SqlCreateLogin', 'SqlGrantRole') } | ForEach-Object { '{0}|{1}' -f $_.Params.Server, $_.Params.Instance } | Select-Object -Unique)
+    Write-CaroHeading -Text 'VORAUSSETZUNGEN'
+    # Die Grundvoraussetzungen muessen erfuellt sein. Ist Exchange, ein Fileserver oder SQL-Server nicht erreichbar,
+    # laeuft die Pruefung weiter: Die betroffenen Punkte erscheinen dann als "nicht pruefbar", das ist selbst ein Befund.
+    $baseNames = @(Test-CaroPrerequisites | ForEach-Object { $_.Name })
+    $all = @(Test-CaroPrerequisites -Areas $areas -FileServers $servers -SqlServers $sqlTargets)
+    $null = Show-CaroPrerequisites -Results $all
+    if (@($all | Where-Object { -not $_.Ok -and $baseNames -contains $_.Name }).Count -gt 0) {
+        Write-CaroMessage -Message 'Die Pruefung wird abgebrochen, weil Grundvoraussetzungen fehlen. Es wurde nichts geaendert.' -Level 'ERROR'
+        return 1
+    }
+    if (@($all | Where-Object { -not $_.Ok }).Count -gt 0) {
+        Write-CaroMessage -Message 'Nicht alles ist erreichbar. Die Pruefung laeuft weiter, die betroffenen Punkte erscheinen als "nicht pruefbar".' -Level 'WARN'
+    }
+
+    $sid = [string]$result.AccountSid
+    if (-not $sid) {
+        $ce = @($result.Entries | Where-Object { $_.Type -eq 'CreateAccount' -and $_.Rollback -and $_.Rollback.Sid })
+        if ($ce.Count -gt 0) { $sid = [string]$ce[0].Rollback.Sid }
+    }
+    if (-not $sid -and $config.Settings.Account.Kind -ne 'Sql') {
+        $acc = Get-CaroExistingAccount -Sam ([string]$config.Settings.Account.Sam)
+        if ($acc) { $sid = [string]$acc.SID.Value }
+    }
+
+    Write-CaroHeading -Text 'ERGEBNIS'
+    $items = @(Get-CaroCheckItems -Actions $actions -Sid $sid)
+    foreach ($i in $items) {
+        $level = switch ($i.Status) { 'OK' { 'OK' } 'Abweichung' { 'ERROR' } default { 'WARN' } }
+        Write-CaroMessage -Message ('  [{0}] {1}: {2} ({3})' -f (Get-CaroCheckStatusLabel $i.Status), $i.Area, $i.Item, $i.Where) -Level $level
+        if ($i.Status -ne 'OK') {
+            foreach ($d in @($i.Details)) { if ($d) { Write-CaroMessage -Message ('          {0}' -f $d) -Level $level } }
+            if ($i.ChangeInfo) { Write-CaroMessage -Message ('          {0}' -f $i.ChangeInfo) -Level $level }
+        }
+        Write-CaroLog -Level 'AKTION' -Message ('Pruefung: {0}' -f $i.Item) -Object $i.Where -Result ('{0}: {1} {2}' -f $i.Status, (@($i.Details) -join ' '), $i.ChangeInfo)
+    }
+    if ($notDone.Count -gt 0) {
+        Write-Host ''
+        Write-CaroMessage -Message ('Der Apply-Lauf hat {0} Aktion(en) wegen eines Fehlers nicht ausgefuehrt. Sie gehoeren nicht zum Soll-Zustand und stehen im Report.' -f $notDone.Count) -Level 'WARN'
+    }
+
+    $dev = @($items | Where-Object { $_.Status -eq 'Abweichung' }).Count
+    $np = @($items | Where-Object { $_.Status -eq 'NichtPruefbar' }).Count
+    $repairPath = ''
+    if ($dev -gt 0) {
+        $repairPath = New-CaroOutputPath -Type 'Config' -Extension 'json'
+        Write-CaroTextFile -Path $repairPath -Text (ConvertTo-Json -InputObject (New-CaroRepairConfig -Config $config -Result $result) -Depth 20)
+        Write-CaroLog -Level 'INFO' -Message 'Config zum Beheben geschrieben' -Object $repairPath
+    }
+    $localRead = (@($actions | Where-Object { $_.Type -eq 'AddLocalGroupMember' }).Count -gt 0)
+    $reportPath = New-CaroOutputPath -Type 'Check-Report' -Extension 'md'
+    Write-CaroTextFile -Path $reportPath -Text (ConvertTo-CaroCheckReportMarkdown -Result $result -Items $items -NotDone $notDone -RepairConfigPath $repairPath -LocalGroupsRead $localRead)
+    Write-CaroLog -Level 'INFO' -Message 'Pruefbericht geschrieben' -Object $reportPath
+
+    Write-Host ''
+    Write-CaroMessage -Message ('OK: {0}, Abweichung: {1}, nicht pruefbar: {2}' -f ($items.Count - $dev - $np), $dev, $np) -Level 'INFO'
+    Write-CaroMessage -Message ('Report: {0}' -f $reportPath) -Level 'INFO'
+    if ($repairPath) {
+        Write-Host ''
+        Write-CaroMessage -Message 'Beheben: Apply mit dieser Config setzt Fehlendes neu und laesst Vorhandenes stehen (mit Zusammenfassung und Bestaetigung):' -Level 'WARN'
+        Write-CaroMessage -Message ('  .\CARO-ServiceAccount-Setup.ps1 -Mode Apply -ConfigPath "{0}"' -f $repairPath) -Level 'WARN'
+        Write-CaroMessage -Message 'Eigenschaften des Accounts (deaktiviert, gesperrt, abgelaufen, Kennwort, OU) aendert Apply nicht. Diese bitte im Active Directory pruefen.' -Level 'WARN'
+    }
+    if ($dev -eq 0 -and $np -eq 0) {
+        Write-CaroMessage -Message 'Alles entspricht dem Soll-Zustand des Apply-Laufs.' -Level 'OK'
+        return 0
+    }
+    return 3
+}
+
 #endregion CARO-LIBS
 
 $dryRun = ($WhatIfPreference -eq $true)
@@ -3487,6 +4098,9 @@ try {
             'Rollback' {
                 $ok = @(Invoke-CaroRollback -ResultPath $ResultPath -DryRun $dryRun)[-1]
                 if (-not $ok) { $exitCode = 1 }
+            }
+            'Check' {
+                $exitCode = [int](@(Invoke-CaroCheck -ResultPath $ResultPath)[-1])
             }
         }
     }

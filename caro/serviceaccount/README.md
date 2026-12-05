@@ -8,7 +8,7 @@ Das Skript führt interaktiv durch alle Entscheidungen. Zu jeder Option steht vo
 
 ## Teststatus
 
-Die Logik ohne Zielsystem (Aktionsliste, Rechte-Bausteine, Config-Prüfung, Report, Eingaben, Log) hat automatische Tests (Pester). **Der Lauf gegen ein echtes Active Directory, Exchange, Fileserver und einen SQL-Server wurde noch nicht durchgeführt.** Bitte zuerst `-Mode Plan` und danach `-Mode Apply -WhatIf` auf dem CARO-Server ausprobieren, dann erst echt anwenden.
+Die Logik ohne Zielsystem ist automatisch getestet. **Der Lauf gegen ein echtes Active Directory, Exchange, Fileserver und einen SQL-Server wurde noch nicht durchgeführt.** Bitte zuerst `-Mode Plan` und danach `-Mode Apply -WhatIf` auf dem CARO-Server ausprobieren, dann erst echt anwenden. Der Modus Check ist ebenfalls noch nicht gegen ein echtes System gelaufen.
 
 ## Voraussetzungen
 
@@ -25,17 +25,19 @@ Die Logik ohne Zielsystem (Aktionsliste, Rechte-Bausteine, Config-Prüfung, Repo
 
 Fehlt eine Voraussetzung, **bricht das Skript ab**. Es simuliert nichts.
 
-## Installation und Weitergabe
+## Dateien
 
-**Einfachster Weg: die Einzeldatei.** `dist\CARO-ServiceAccount-Setup.ps1` ist eine einzige Datei, die ohne weitere Dateien läuft. Sie lässt sich per GitHub, Chat oder E-Mail weitergeben. Die Datei ist reines ASCII (Umlaute stehen als ae, oe, ue), damit sie nach dem Einfügen in einen beliebigen Editor fehlerfrei läuft.
+| Datei | Zweck |
+|---|---|
+| `CARO-ServiceAccount-Setup.ps1` | Das Skript. Es läuft allein, ohne weitere Dateien. |
+| `CARO-AD-Attributes.json` | Optional: die Attributliste, falls sie angepasst werden soll (siehe „Benutzerattribute“). Ohne die Datei nutzt das Skript seine eingebaute Liste. |
+| `README.md` | Diese Anleitung |
 
-Die Attributliste bleibt eine eigene, bearbeitbare Datei: `dist\CARO-AD-Attributes.json`. Das Skript sucht sie in dieser Reihenfolge: 1. neben dem Skript, 2. im Unterordner `CARO-ServiceAccount-Setup-Logs`, 3. die im Skript eingebettete Kopie. Die Datei muss nur mitgegeben werden, wenn die Liste angepasst werden soll.
+Die Datei ist reines ASCII (Umlaute stehen als ae, oe, ue), damit sie nach dem Einfügen in einen beliebigen Editor fehlerfrei läuft. Sie lässt sich per Chat oder E-Mail weitergeben.
+
+Das Skript sucht die Attributliste in dieser Reihenfolge: 1. neben dem Skript, 2. im Unterordner `CARO-ServiceAccount-Setup-Logs`, 3. die eingebaute Liste.
 
 Das Skript kann aus jedem Verzeichnis gestartet werden. Alle Ausgaben landen im Ordner `CARO-ServiceAccount-Setup-Logs` neben dem Skript. Wird das Skript ohne Datei gestartet (z. B. direkt in die Konsole eingefügt), ist es das aktuelle Verzeichnis.
-
-**Einzeldatei neu erzeugen:** Nach jeder Änderung in `src` erzeugt `python3 scripts/build_single_file.py` die Dateien in `dist` neu. Ein Test meldet, wenn die Einzeldatei nicht mehr zu `src` passt.
-
-**Entwicklungsfassung:** Wer in `src` arbeitet, kopiert den **gesamten Ordner `src`** (nicht nur die .ps1-Datei). Er enthält `CARO-ServiceAccount-Setup.ps1`, den Ordner `Private\` mit den Bibliotheksdateien und `CARO-AD-Attributes.json`.
 
 ## Aufruf
 
@@ -45,15 +47,16 @@ Das Skript kann aus jedem Verzeichnis gestartet werden. Alle Ausgaben landen im 
 .\CARO-ServiceAccount-Setup.ps1 -Mode Apply -ConfigPath <Config.json> -WhatIf
 .\CARO-ServiceAccount-Setup.ps1 -Mode Apply -ConfigPath <Config.json>
 .\CARO-ServiceAccount-Setup.ps1 -Mode Rollback -ResultPath <Result.json>
+.\CARO-ServiceAccount-Setup.ps1 -Mode Check -ResultPath <Result.json>
 ```
 
 ### Parameter
 
 | Parameter | Bedeutung |
 |---|---|
-| `-Mode` | `Plan`, `Apply` oder `Rollback`. Ohne Angabe fragt das Skript nach dem Modus. |
+| `-Mode` | `Plan`, `Apply`, `Rollback` oder `Check`. Ohne Angabe fragt das Skript nach dem Modus. |
 | `-ConfigPath` | Nur Apply: Pfad der Config.json. Ohne Angabe bietet das Skript die jüngsten Dateien zur Auswahl an. |
-| `-ResultPath` | Nur Rollback: Pfad der Result.json. Ohne Angabe bietet das Skript die jüngsten Dateien zur Auswahl an. |
+| `-ResultPath` | Nur Rollback und Check: Pfad der Result.json. Ohne Angabe bietet das Skript die jüngsten Dateien zur Auswahl an. |
 | `-WhatIf` | Bei Apply und Rollback: alle Aktionen anzeigen, nichts ändern. Result.json bzw. Rollback.json werden trotzdem geschrieben und als WhatIf-Lauf markiert. |
 
 Hilfe im Skript: `Get-Help .\CARO-ServiceAccount-Setup.ps1 -Full`
@@ -65,6 +68,7 @@ Hilfe im Skript: `Get-Help .\CARO-ServiceAccount-Setup.ps1 -Full`
 | **Plan** | nein | Fragen stellen, Umgebung nur lesend prüfen, Config.json und Report.md erzeugen. Am Ende kann direkt Apply gestartet werden. |
 | **Apply** | ja | Config.json ausführen. Zeigt vorher eine Zusammenfassung (Was, Wo, Warum) und verlangt die Eingabe von `JA`. Stoppt beim ersten Fehler. |
 | **Rollback** | ja | Baut zurück, was ein früherer Apply-Lauf **neu angelegt** hat (nach Result.json). Verlangt die Eingabe von `JA`. |
+| **Check** | nein | Prüft, ob der Zustand nach einem früheren Apply-Lauf heute noch besteht (nach Result.json). Für den Fehlerfall: CARO lief, jetzt nicht mehr. Siehe „Prüfen (Check)“. |
 
 ### Exitcodes
 
@@ -72,7 +76,8 @@ Hilfe im Skript: `Get-Help .\CARO-ServiceAccount-Setup.ps1 -Full`
 |---|---|
 | 0 | erfolgreich |
 | 1 | Fehler, Voraussetzung fehlt oder nicht bestätigt (Apply, Rollback) |
-| 2 | Abbruch: nicht auf dem CARO-Server oder Plan ohne Ergebnis |
+| 2 | Abbruch: nicht auf dem CARO-Server, Plan ohne Ergebnis oder Check auf einem anderen Rechner als der Apply-Lauf |
+| 3 | Check: mindestens ein Punkt weicht ab oder ist nicht prüfbar |
 
 ## Ablauf des Plans
 
@@ -170,7 +175,7 @@ Wenn eine gewählte Funktion Benutzer-Eigenschaften braucht, fragt das Skript **
 | **Alle Eigenschaften** (Write All Properties) | Volle Funktionalität. Auch sicherheitsrelevante Eigenschaften der Benutzer sind beschreibbar. |
 | **Nur die Attributliste** (Property-specific) | Weniger Rechte. **Je nach Auswahl können einige CARO-Funktionen nicht funktionieren**, wenn ein benötigtes Attribut in der Liste fehlt. |
 
-Die Attributliste steht in `CARO-AD-Attributes.json` neben dem Skript und darf bearbeitet werden. Fehlt die Datei, nutzt das Skript die eingebettete Liste. Wählt man dann im Plan "Liste nicht verwenden", legt das Skript die Vorlage in den Unterordner `CARO-ServiceAccount-Setup-Logs` (zu den anderen JSON-Dateien und Logs). Man passt sie dort an und startet den Plan neu. Die Datei hat dann Vorrang vor der eingebetteten Liste. Grundlage ist CAROs eigene Aufgabe "Create new user" (`examples/cts.manage.nativeActiveDirectoryStandardUser.json`). Für die gewählten Funktionen ergänzt das Skript automatisch die Pflichtattribute `userAccountControl`, `lockoutTime`, `accountExpires` und `pwdLastSet`. Das Kennwort wird nicht als Attribut geschrieben, sondern über das Recht "Reset Password". Attribute, die es im Active Directory nicht gibt (z. B. `extensionAttribute1` bis `15` ohne Exchange-Schemaerweiterung), meldet der Plan und gibt sie nicht frei. Apply überspringt sie ebenfalls mit einem Hinweis, statt abzubrechen.
+Die Attributliste steht in `CARO-AD-Attributes.json` neben dem Skript und darf bearbeitet werden. Fehlt die Datei, nutzt das Skript die eingebettete Liste. Wählt man dann im Plan "Liste nicht verwenden", legt das Skript die Vorlage in den Unterordner `CARO-ServiceAccount-Setup-Logs` (zu den anderen JSON-Dateien und Logs). Man passt sie dort an und startet den Plan neu. Die Datei hat dann Vorrang vor der eingebetteten Liste. Grundlage ist CAROs eigene Aufgabe "Create new user". Für die gewählten Funktionen ergänzt das Skript automatisch die Pflichtattribute `userAccountControl`, `lockoutTime`, `accountExpires` und `pwdLastSet`. Das Kennwort wird nicht als Attribut geschrieben, sondern über das Recht "Reset Password". Attribute, die es im Active Directory nicht gibt (z. B. `extensionAttribute1` bis `15` ohne Exchange-Schemaerweiterung), meldet der Plan und gibt sie nicht frei. Apply überspringt sie ebenfalls mit einem Hinweis, statt abzubrechen.
 
 ## Exchange (On-Premises)
 
@@ -194,7 +199,7 @@ Einzelrechte pro Ordner (Traverse, Berechtigungen ändern) reichen für den voll
 
 ### Domänencontroller als Zielrechner
 
-Ist der CARO-Server oder ein Fileserver zugleich ein **Domänencontroller** (z. B. in einer Testumgebung, in der alles auf einem Rechner läuft), warnt das Skript ausdrücklich, **verweigert aber nichts**. Auf einem Domänencontroller sind die „lokalen“ Gruppen **Domänengruppen** (Container Builtin) und gelten für die ganze Domäne. Der Service-Account hätte dann praktisch Domänenadministrator-Rechte (Administrators), dürfte Dateien und Registrierung der Domänencontroller sichern und wiederherstellen (Backup Operators) und Druckertreiber laden (Print Operators). Die Warnung steht in der Zusammenfassung des Plans, im Report und noch einmal vor der Bestätigung bei Apply. In der Praxis sollten CARO-Server und Fileserver keine Domänencontroller sein. Gruppen werden über ihre SID angesprochen, nicht über den (sprachabhängigen) Namen.
+Ist der CARO-Server oder ein Fileserver zugleich ein **Domänencontroller** (z. B. in einer Testumgebung, in der alles auf einem Rechner läuft), warnt das Skript ausdrücklich, **verweigert aber nichts**. Auf einem Domänencontroller sind die „lokalen“ Gruppen **Domänengruppen** (Container Builtin) und gelten für die ganze Domäne. Der Service-Account hätte dann praktisch Domänenadministrator-Rechte (Administrators), dürfte Dateien und Registrierung der Domänencontroller sichern und wiederherstellen (Backup Operators) und Druckertreiber laden (Print Operators). Die Warnung steht in der Zusammenfassung des Plans, im Report und noch einmal vor der Bestätigung bei Apply. Außerdem dürfen sich Konten auf einem Domänencontroller standardmäßig nicht lokal anmelden (Recht „Lokale Anmeldung zulassen“). Das betrifft zum Beispiel das Datenbankkonto, das der CARO-Configurator auf diesem Rechner anmeldet. Fehlt das Recht, meldet CARO „Fehler 1385, Anmeldetyp nicht erteilt“. Dann das Konto in der „Default Domain Controllers Policy“ unter „Zuweisen von Benutzerrechten“ bei „Lokale Anmeldung zulassen“ hinzufügen, ohne die vorhandenen Einträge zu entfernen. In der Praxis sollten CARO-Server und Fileserver keine Domänencontroller sein. Gruppen werden über ihre SID angesprochen, nicht über den (sprachabhängigen) Namen.
 
 ## Datenbank-Konto (SQL Server)
 
@@ -242,6 +247,9 @@ Alle Dateien liegen im Ordner `CARO-ServiceAccount-Setup-Logs` neben dem Skript.
 | `...-Datenbank.sql` | SQL-Datei für den DBA, wenn die SQL-Rechte nicht direkt vergeben werden | Apply |
 | `...-Result.json` | tatsächlich ausgeführte Aktionen mit Status (`Created`, `AlreadyPresent`, `Error`, `WhatIf`) und den Angaben für den Rollback | Apply |
 | `...-Rollback.json` | tatsächlich zurückgebaute Aktionen | Rollback |
+| `...-Check.log` | Laufzeitprotokoll der Prüfung | Check |
+| `...-Check-Report.md` | Ergebnis der Prüfung: je Punkt OK, Abweichung oder nicht prüfbar, mit Einzelheiten | Check |
+| `...-Config.json` (aus Check) | Config zum Beheben: dieselben Aktionen, der Account wird übernommen. Nur bei Abweichungen. | Check |
 
 Kennungen: `ConfigurationId` und `PlanId` stehen in der Config, `ExecutionId` in der Result-Datei.
 
@@ -252,37 +260,41 @@ Kennungen: `ConfigurationId` und `PlanId` stehen in der Config, `ExecutionId` in
 - Der Account wird nur gelöscht, wenn die gespeicherte SID zum erwarteten SamAccountName passt.
 - Ein zweiter Rollback ist ungefährlich: Fehlendes wird als "nicht mehr vorhanden" gemeldet.
 
-## Tests
+## Prüfen (Check)
 
-```powershell
-Install-Module Pester -MinimumVersion 5.0 -Scope CurrentUser
-Invoke-Pester .\tests
-```
+Für den Fehlerfall: Gestern wurden die Service-Accounts angelegt und CARO funktionierte, heute schlagen Zugriffe fehl. Oft hat eine übergeordnete Richtlinie oder ein Kollege etwas zurückgenommen, z. B. den Account aus den lokalen Administratoren entfernt. Check vergleicht den Zustand nach dem damaligen Apply-Lauf mit dem heutigen. **Check ändert nichts.**
 
-Die Tests prüfen unter anderem, dass diese README jeden Parameter, jeden Modus, jede Ausgabedatei und jeden Bereich und jede Funktion des Katalogs nennt. Sie prüfen außerdem, dass die Einzeldatei in `dist` aktuell, reines ASCII und ohne weitere Dateien startfähig ist.
+**Aufruf:** `.\CARO-ServiceAccount-Setup.ps1 -Mode Check`. Ohne `-ResultPath` bietet das Skript die jüngsten Result-Dateien zur Auswahl an. Die zugehörige Config.json muss noch im Ordner `CARO-ServiceAccount-Setup-Logs` liegen, sie enthält die Einzelheiten.
+
+**Auf dem CARO-Server:** Wie Plan und Apply muss Check auf dem CARO-Server laufen, und zwar auf demselben Rechner wie der Apply-Lauf. Sonst bricht Check ab (Exitcode 2), weil er die lokalen Administratoren eines anderen Rechners prüfen würde.
+
+**Was geprüft wird:** alles, was der Apply-Lauf neu gesetzt oder schon vorgefunden hat.
+
+| Bereich | Prüfung |
+|---|---|
+| Account | Gibt es ihn noch, mit derselben SID? Aktiv, nicht gesperrt, nicht abgelaufen? Kennwort nicht abgelaufen und keine Pflicht zur Änderung bei der nächsten Anmeldung? „Kennwort läuft nie ab“ noch gesetzt? Noch in derselben OU? |
+| Lokale Administratoren des CARO-Servers | Ist der Account noch Mitglied? |
+| Fileserver | Ist er noch Mitglied in Backup Operators, Print Operators und gegebenenfalls Administrators? |
+| Exchange | Ist er noch Mitglied der Rollengruppe? |
+| Active Directory | Gibt es die OU noch? Steht jeder gesetzte Zugriffseintrag noch dort? Ein Ergebnis je OU. |
+| Datenbank | Gibt es Datenbank und Login noch, ist das Login aktiv und darf es sich verbinden? Gibt es den Benutzer in der Datenbank noch, gehört er zum Login und ist er in `db_owner` (bzw. das Login in `dbcreator`)? |
+
+**Ergebnis je Punkt:** **OK**, **Abweichung** (was fehlt, wo genau) oder **nicht prüfbar** (z. B. Fileserver, Exchange oder SQL-Server nicht erreichbar). Ist ein Zielsystem nicht erreichbar, läuft die Prüfung weiter. Nur wenn Grundvoraussetzungen fehlen (z. B. das Modul ActiveDirectory), bricht sie ab.
+
+**Wann und von wo:** Bei Abweichungen im AD nennt Check, wann die Änderung passiert ist und von welchem Domänencontroller sie kam (aus den Replikationsdaten des AD). Wer es war, steht dort nicht. Das zeigt die Ereignisanzeige dieses Domänencontrollers, sofern die Überwachung aktiv ist.
+
+**Beheben:** Gibt es Abweichungen, schreibt Check zusätzlich eine Config.json zum Beheben und nennt den Befehl dafür. Apply mit dieser Config setzt fehlende Gruppenmitgliedschaften und Rechte neu, lässt Vorhandenes stehen und übernimmt den vorhandenen Account, statt ihn neu anzulegen. Wie immer zeigt Apply vorher eine Zusammenfassung und verlangt `JA`. Eigenschaften des Accounts (deaktiviert, gesperrt, abgelaufen, Kennwort, OU) ändert Apply nicht. Sie können absichtlich gesetzt sein und müssen im AD geprüft werden.
+
+**Kommt die Abweichung wieder,** steckt meist eine Gruppenrichtlinie dahinter (z. B. „Eingeschränkte Gruppen“), die die Mitglieder einer Gruppe bei jeder Aktualisierung neu festlegt. Dann hilft nur, die Richtlinie anzupassen.
+
+**Hinweis:** Zum Prüfen liest Check die Mitglieder der lokalen Gruppen. Windows protokolliert das auf dem jeweiligen Rechner als Sicherheitsereignis 4799.
 
 ## Bekannte Grenzen und ungeprüfte Punkte
 
 - Nicht Teil dieses Skripts: **Observer** (eigene Voraussetzungen auf den Domänencontrollern), **Entra ID** und **Exchange Online** (App-Registrierung), **Computer-Objekte**, Einzelrechte pro Ordner.
-- **Verschieben von Benutzern:** Die genauen AD-Rechte (Löschen im Quell-OU, Anlegen im Ziel-OU) sind nach Microsoft-Standard abgeleitet und noch nicht gegen ein echtes AD getestet. Alle Rechte stehen in `src\Private\03-Catalog.ps1` und können dort angepasst werden.
+- **Verschieben von Benutzern:** Die genauen AD-Rechte (Löschen im Quell-OU, Anlegen im Ziel-OU) sind nach Microsoft-Standard abgeleitet und noch nicht gegen ein echtes AD getestet. Die Rechte sind im Skript hinterlegt.
 - **Datenbank:** Der SQL-Teil (Verbindung, Datenbank, Login, Rechte) ist nicht gegen einen echten SQL-Server getestet. Die angelegte Datenbank hat die Standardeinstellungen des SQL-Servers (Sortierung, Dateipfade). Ob CARO bestimmte Einstellungen erwartet, ist nicht belegt.
 - **Exchange Read-Only:** Es ist nicht belegt, ob die Rolle für alle CARO-Analysen reicht.
 - „Unter-OUs anlegen und löschen“ (Smart Permissions) gehört fest zum Bereich Gruppen und steht offen in der Rechteliste. Im Profil „Anpassen“ lässt es sich abwählen.
 - **CARO-Observer:** Er zeigt nach bisherigem Eindruck die Zeit, zu der er ein Ereignis **eingelesen** hat, nicht unbedingt die Zeit, zu der es passiert ist. Die tatsächliche Reihenfolge der Aktionen steht im Apply-Log und in der Ereignisanzeige des Domänencontrollers.
-- Windows PowerShell 5.1: Die .ps1-Dateien in `src` müssen als UTF-8 mit BOM gespeichert bleiben (sonst werden Umlaute falsch gelesen). Die Einzeldatei in `dist` ist reines ASCII und davon nicht betroffen. Beides prüfen Tests.
-
-## Projektstruktur
-
-| Pfad | Inhalt |
-|---|---|
-| `dist\CARO-ServiceAccount-Setup.ps1` | **Einzeldatei-Fassung zum Weitergeben** (erzeugt, nicht von Hand bearbeiten) |
-| `dist\CARO-AD-Attributes.json` | Attributliste (bearbeitbar), liegt der Einzeldatei bei |
-| `scripts\build_single_file.py` | erzeugt `dist` aus `src` |
-| `src\CARO-ServiceAccount-Setup.ps1` | Hauptskript (Entwicklungsfassung) |
-| `src\Private\` | Bibliotheksdateien: Log, Eingaben, Katalog der Rechte, Aktionsliste, Umgebung, AD-Rechte, Plan, Apply, Rollback |
-| `src\CARO-AD-Attributes.json` | Attributliste (Quelle) |
-| `tests\` | Pester-Tests |
-| `docs\ANFORDERUNGEN.md` | Anforderungen |
-| `docs\2026-09-Benutzerhandbuch.md` | Textauszug des CARO-Handbuchs (Funktionskontext) |
-| `docs\archive\` | Überholte Dokumente |
-| `examples\` | CAROs Beispiel-Aufgabe "Create new user" |
+- **Check:** „Wann“ und „von welchem Domänencontroller“ gibt es nur für Änderungen im AD (Account, Rechte an OUs, Exchange-Rollengruppen, lokale Gruppen auf einem Domänencontroller). Bei lokalen Gruppen eines Mitgliedservers und im SQL-Server zeigt Check nur, dass etwas fehlt.
