@@ -432,6 +432,22 @@ den erzeugten GPO-Inhalt zusätzlich in `gpmc.msc` gegenprüfen.
 | `-AutoApprove`    | switch | `false`                                     | Überspringt die Einzelbestätigung. Angesichts der Tragweite (geteilte AD-Infrastruktur) nicht empfohlen.  |
 | `-Detailed`       | switch | `false`                                     | Zeigt im Terminal die vollständige Log-Ausgabe. Ohne den Schalter erscheint pro Schritt nur eine Statuszeile (OK / Warnung / Fehler); Details stehen immer vollständig im Log. |
 
+### Link-Priorität (`-GpoLinkOrder`)
+
+Der Standard `1` ist eine bewusste Entscheidung: Setzt eine andere GPO
+derselben OU dieselbe Audit-Unterkategorie anders, gewinnt die GPO mit der
+kleineren Nummer. Mit `1` setzt sich die CARO-GPO sicher durch. Die
+Verknüpfung ist **nicht** „Erzwungen" (das Flag setzt das Skript nicht).
+
+Folgen: Bereits geplante Prioritäten in der OU rutschen um eins nach hinten.
+Inhaltlich ist das Risiko klein, weil die GPO nur neun Audit-Unterkategorien
+auf „Erfolg" und „Unterkategorien erzwingen" setzt, keine Rechte oder andere
+Sicherheitsoptionen. Eine andere GPO mit bewusst abweichenden Audit-Werten
+würde aber überstimmt. Das Skript prüft vorher nicht, welche GPOs bereits
+verknüpft sind. Wer die Reihenfolge selbst bestimmen will, übergibt
+`-GpoLinkOrder <Zahl>` oder prüft vorab in `gpmc.msc` unter der OU auf dem
+Reiter „Verknüpfte Gruppenrichtlinienobjekte".
+
 ### Erzeugte Dateien
 
 Landen wie beim Hauptscript in `-OutputPath` (Standard:
@@ -456,5 +472,4 @@ nicht über den Namen, für den Fall, dass zwischenzeitlich umbenannt wurde.
 
 ## Lizenz / Haftung
 
-Internes Hilfsscript ohne Gewähr. Vor Einsatz auf produktiven
-Domänencontrollern in einer Testumgebung verifizieren.
+Haftungsausschluss und Lizenz (MIT) siehe [README.md](README.md).

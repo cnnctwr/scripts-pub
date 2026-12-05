@@ -9,6 +9,12 @@ Basis der offiziellen
 > siehe [readme-details.md](readme-details.md). Diese Datei hier ist bewusst
 > kurz gehalten — nur der Weg, den du gehen musst.
 
+## Haftungsausschluss
+
+Diese Skripte sind in freiwilliger Zusatzarbeit entstanden und nicht Bestandteil eines Produkts oder einer vertraglichen Leistung. Die Bereitstellung erfolgt ohne Support, ohne Pflegezusage und ohne jede Gewährleistung, insbesondere ohne Zusicherung von Richtigkeit, Vollständigkeit oder Eignung für einen bestimmten Zweck.
+
+Die Nutzung erfolgt auf eigenes Risiko. Prüfung des Quellcodes und Validierung der Ergebnisse obliegen dem Anwender – zwingend, bevor die Skripte auf einem produktiven Domänencontroller eingesetzt werden, zuerst in einer Testumgebung. `New-CAROObserverAuditGPO.ps1` schreibt in geteilte Domänen-Infrastruktur (GPO, SYSVOL). Eine Haftung für Schäden aus der Nutzung ist ausgeschlossen.
+
 ## Voraussetzungen (kurz)
 
 - Windows Server 2012 R2+ auf einem **Domänencontroller**, PowerShell **5.1**, Ausführung als **Administrator**
@@ -47,7 +53,16 @@ Hauptscript für die übrigen Bereiche:
 
 Beide Scripte nötig: Die GPO deckt ausschließlich die Audit-Richtlinien ab,
 das Hauptscript die übrigen fünf Bereiche (Event Log Readers, Security-Eventlog,
-SACL, Firewall). Wird eine Audit-Einstellung nach dem Setzen zurückgesetzt,
+SACL, Firewall).
+
+**Hinweis zur Priorität:** Die neue GPO wird standardmäßig mit der höchsten
+Link-Priorität (1) an die Domain-Controllers-OU gehängt, nicht als
+„Erzwungen". Sie setzt dadurch ihre Audit-Werte auch gegen andere GPOs dieser
+OU durch, und bereits geplante Prioritäten verschieben sich um eins. Wer das
+nicht möchte, startet mit `-GpoLinkOrder <Zahl>`. Das Skript zeigt die
+Priorität vor dem Verknüpfen zur Bestätigung an.
+
+Wird eine Audit-Einstellung nach dem Setzen zurückgesetzt,
 zeigt das Hauptscript direkt in der Statuszeile
 `WARNUNG (Wert weicht ab - Script: New-CAROObserverAuditGPO.ps1)`.
 
@@ -132,7 +147,6 @@ Landen wie beim Hauptscript in `-OutputPath`:
 | `CARO-Observer-AuditGPO_<Server>_<Zeitstempel>.log`         | Textprotokoll: jeder Schritt, alle Fehler und Warnungen. |
 | `CARO-Observer-AuditGPO-Backup_<Server>_<Zeitstempel>.json` | GPO-GUID, Name, verknüpfte OU, Link-Priorität, Erstellungszeitpunkt — Grundlage für `-RemoveGPO`.  |
 
-## Lizenz / Haftung
+## Lizenz
 
-Internes Hilfsscript ohne Gewähr. Vor Einsatz auf produktiven
-Domänencontrollern in einer Testumgebung verifizieren.
+MIT-Lizenz, Copyright © 2026 Connectware Distributions GmbH – siehe [`LICENSE`](LICENSE). Nutzung, Änderung und Weitergabe sind frei, solange der Copyright- und Lizenzhinweis erhalten bleibt.
